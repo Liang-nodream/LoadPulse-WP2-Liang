@@ -1,0 +1,7 @@
+# Python >= 3.10; Git must be installed for this dependency.
+loadpulse-data @ git+https://github.com/HKai0723/Load_Pulse_Library.git
+pandas>=2.0
+numpy>=1.24
+scikit-learn>=1.2
+matplotlib>=3.7
+tzdata
