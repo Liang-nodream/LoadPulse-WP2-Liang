@@ -1,0 +1,7 @@
+# Python >=3.10; Git required for real data, no additional GAM package needed.
+loadpulse-data @ git+https://github.com/HKai0723/Load_Pulse_Library.git@6c83fb38f4d70919faa2bcd0d1a4461076aa7036
+pandas>=2.0
+numpy>=1.24
+scikit-learn>=1.2
+matplotlib>=3.7
+tzdata
