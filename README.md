@@ -1,81 +1,106 @@
 # LoadPulse · WP2｜電力負載預測與時間模型失效分析
 
-> **目前狀態：研究開發／初步 Pilot。** 本 Repository 存放 LoadPulse 建模工作、每週交付文件及文獻整理。既有 Ridge／GAM 實驗僅屬工程與探索性測試，**尚未證實 Robust Temporal Failure**。
+> **更新日期：2026-12-29｜目前階段：Calendar Models v5 階段性交付（Development / Review）**
+>
+> 本儲存庫為 LoadPulse C 組／WP2 的建模與實驗紀錄。已完成 QLD1 的 M0–M2 日曆資訊階梯、M0-H 診斷旁支、Ridge／GAM／固定 GBDT 比較及 PV 回顧性分析；尚未完成正式獨立確認性實驗，也未證明 Robust Temporal Failure。
 
-## 專案目標
+## 快速入口
 
-以時間與日曆資訊建立逐時電力需求的基準預測，比較不同模型在相同目標時段的誤差，進而研究跨模型共同失效候選及可能的成因。
-
-## 資料夾導覽
-
-| 位置 | 用途 |
+| 你想做什麼 | 從這裡開始 |
 |---|---|
-| [`baseline_2/`](baseline_2/) | 目前的 Python 模型與實驗主程式（持續開發） |
-| [`deliverables/`](deliverables/) | 每週研究交付；第一週為 [`LoadPulse_W1_v025/`](deliverables/LoadPulse_W1_v025/)（若已改名為 `W1`，請同步修改連結） |
-| `paper/` | 文獻與閱讀資料；該資料夾需 Commit／Push 後才會出現在 GitHub |
+| 快速了解目前成果、下載完整簡報及資料 | **[2026-12-29 階段性交付（ZIP）](deliverables/261229.zip)**；下載解壓後先打開 `LoadPulse_Stage_Handoff.pptx` |
+| 查看最新版程式、模型、參數與重跑方式 | [Calendar Models v5](Calendar_models/LoadPulse_calendar_models_v5/) |
+| 理解 v1–v5 如何演進 | [模型版本導覽](Calendar_models/) |
+| 查看 W1 規格、交付日期及 A 組取用方式 | [交付成果](deliverables/) |
+| 查看研究參考文獻 | [文獻索引](paper/) |
 
-> AEMO 原始資料與執行產生的大量輸出保留在本機，不隨 Repository 上傳；相關目錄由 `.gitignore` 排除。正式模型資料將與資料組的 `data/processed/` 規格對接。
+## 研究目標
 
-## 目前已有的模型（初步 Pilot）
+建立可解釋的逐時電力負載預測模型，在控制資訊集合、預測時點、資料版本、樣本與切分相同的條件下，比較資訊增加與模型架構改變對預測誤差的影響。後續將以配對損失與跨模型結果研究可能的共同失效時段，而非單純追求最低 MAE。
 
-| 模型 | 方法 | 目前使用資訊 |
-|---|---|---|
-| Model A | Ridge Regression | 小時、星期、假日與年度週期 |
-| Model B | GAM（廣義加性模型） | 同類日曆資訊，以平滑函數描述非線性週期 |
+主要研究資料為澳洲 AEMO National Electricity Market（NEM）。現階段的實證結果集中於 QLD1；程式支援 NSW1、VIC1、SA1、TAS1，但不代表已完成五州實驗或可直接推論台灣。
 
-目前兩模型皆為 **Calendar-only**；未加入歷史負載或氣象。此版本的 GAM 並非所參考論文的完整 GAM + ETS + AR 系統。
+## 模型演進
 
-### 主要程式
-
-| 檔案（位於 `baseline_2/`） | 功能 |
+| 版本 | 主要改動 |
 |---|---|
-| `main.py` | 控制資料來源、訓練、預測、指標計算與跨模型比較 |
-| `model_a.py` | Ridge 訓練與預測 |
-| `gam_model.py` | GAM 訓練與預測 |
-| `feature_engineering.py` | 日曆特徵建構 |
-| `failure_detector.py` | 使用校準門檻標記大誤差候選時段 |
-| `aemo_loader.py` | 讀取 AEMO 原始半小時 CSV，轉為逐時平均需求（MW） |
-| `data_generator.py` | 產生合成資料，供流程測試 |
+| [baseline_2](baseline_2/) | 早期 Ridge／pyGAM Pilot 與失效候選偵測；歷史封存，不是目前主線 |
+| [v1](Calendar_models/LoadPulse_calendar_models_v1/) | Ridge；建立 M0、M1、M2 與固定模型評估 |
+| [v2](Calendar_models/LoadPulse_calendar_models_v2/) | 新增不含 Trend 的 M0-H，分辨假日與趨勢 |
+| [v3](Calendar_models/LoadPulse_calendar_models_v3/) | 同資訊集合比較 Ridge 和週期 P-spline GAM |
+| [v3-PV](Calendar_models/LoadPulse_calendar_models_v3_pv/) | 資料套件 2.2.0；區分 Net／Gross 負載與同期實測 PV Oracle |
+| v3.1 | 求解器、Trend、GAM 平滑參數敏感性診斷；快照在 12/29 ZIP，入口亦保留於 v4/v5 |
+| [v4](Calendar_models/LoadPulse_calendar_models_v4/) | GAM 小時×月份／小時×星期交互作用消融，開發期與 E1–E4 Review |
+| **[v5](Calendar_models/LoadPulse_calendar_models_v5/)** | 保留 Ridge、GAM-A/B/C/D，加入固定 HistGradientBoostingRegressor（GBDT）；目前主線 |
 
-## 快速執行
+### 資訊階梯（M0–M2）
 
-在 Repository 根目錄開啟終端機：
+| 層級 | 允許資訊 |
+|---|---|
+| M0 | 小時、星期、月份 |
+| M1 | M0 + 時間趨勢（Trend） |
+| M2 | M1 + 平日／週末法定假日指標 |
+| M0-H | M0 + 假日（不含 Trend；診斷旁支） |
+| M3 | 氣溫等氣象資訊：暫緩；不是 PV |
 
-```powershell
-cd baseline_2
-python -m pip install numpy pandas scikit-learn pygam matplotlib holidays
-python main.py --source synthetic
+Calendar-only 不使用同期 PV、歷史負載、天氣、疫情或 QC 旗標作為預測特徵。PV 模式另作診斷；使用同期實測 PV 的 Oracle 並非日前可部署的預測。
+
+## 目前實驗成果（v5）
+
+QLD1、Net Calendar；開發期為 2025 年 1、4、7、10 月擴張窗逐月驗證。先按有效小時彙總各層，再將 M0、M1、M2、M0-H 四層 MAE 等權平均（MW）；數字越低越好。
+
+| 候選 | 開發期 | E1 | E2 | E3 | E4 |
+|---|---:|---:|---:|---:|---:|
+| Ridge | 495.35 | 614.89 | 646.16 | 1163.17 | 479.08 |
+| GAM-A | 468.58 | 554.57 | 606.08 | 421.50 | 461.39 |
+| GAM-B | 421.25 | 533.78 | 572.74 | 384.97 | 427.94 |
+| GAM-C | 460.42 | 553.38 | 604.33 | 407.69 | 451.08 |
+| GAM-D | **410.17** | **529.42** | **565.75** | **373.83** | **413.49** |
+| GBDT（固定候選） | 429.09 | 578.19 | 590.71 | 638.02 | 595.08 |
+
+GAM-D 暫列主要候選，GBDT 保留作第二模型，Ridge 為線性參照。GBDT 尚未調參，與已做多輪交互作用設計之 GAM-D 成熟度不同，不能斷言整個 GBDT 家族較差。E1/E2 評估月相同、E3/E4 評估月相同，且 E1 與開發期 1 月重合；不得合併為獨立測試。
+
+來源：[12/29 階段性交付 ZIP](deliverables/261229.zip) 內 `docs/results_review.md`、`summary/v5_family_summary.csv`。完整逐時預測、指標、audit、設定與簡報皆在同一交付包。
+
+## 目錄與維護方式
+
+```text
+LoadPulse-WP2-Liang/
+├── README.md
+├── Calendar_models/       # v1–v5 各版獨立可執行程式；目前 v5
+│   ├── LoadPulse_calendar_models_v1/
+│   ├── LoadPulse_calendar_models_v2/
+│   ├── LoadPulse_calendar_models_v3/
+│   ├── LoadPulse_calendar_models_v3_pv/
+│   ├── LoadPulse_calendar_models_v4/
+│   └── LoadPulse_calendar_models_v5/
+├── baseline_2/            # 早期 Pilot 歷史程式與既有輸出
+├── deliverables/
+│   ├── 261124/            # W1 設計規格與簡報
+│   └── 261229.zip         # v1–v5 完整階段性交付
+└── paper/                 # 研究文獻
 ```
 
-要執行澳洲 QLD1 Pilot，請先將 `AEMO_NEM_QLD1_RAW_2021H1.csv` 放在本機的 `baseline_2/Australia_AEMO/`：
+各模型版本的 `calendar_models/` 內含程式、依賴、測試與詳細 README。程式維護以 Git 可追蹤的原始碼為主；階段性交付則以 ZIP 保存完整證據，不在 repo 裡展開 ZIP。
+
+## 執行目前 v5（Windows PowerShell）
+
+從儲存庫根目錄執行（Python 3.10+、已安裝 Git；真實 data library 安裝須能連線）：
 
 ```powershell
-python main.py --source aemo --region QLD1 --models both
+cd Calendar_models/LoadPulse_calendar_models_v5/calendar_models
+python -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements.txt
+.\.venv\Scripts\python.exe -m unittest test_v5
+.\.venv\Scripts\python.exe run_experiment_v5.py --solar --validation-starts 2025-01-01
 ```
 
-其他參數：`python main.py --help`。輸出預設存放於 `baseline_2/outputs/`（已設定為 Git 忽略）。
+完整開發期及歷史回顧的執行方式見 [v5 技術文件](Calendar_models/LoadPulse_calendar_models_v5/calendar_models/README.md)。目前 v5 使用固定 commit 的 `loadpulse-data` 2.2.0；較早 v1–v3 使用 2.1.0，重跑時請分開 Python 環境、核對資料指紋和 `experiment.json`。
 
-> **資料版本注意：**上述 `aemo_loader.py` 使用 AEMO 原始半小時 CSV；尚未切換至資料組清洗後的逐時寬表／Full QC CSV，兩個版本的實驗數據不可混用。
+## 交付界線與後續工作
 
-## QLD1 初步實驗紀錄
+- 已有真實 QLD1 開發期及 E1–E4 Review、統一逐時資料、16 份 A 組配對寬表，以及工程和離線結果稽核。
+- 尚待：控制性 GBDT Trend 消融及超參數敏感性比較、A 組統計套件共同驗收、預先凍結協議後的完整未見年度 Confirmation。
+- M3 氣溫暫緩；目前無正式統計顯著性或跨模型共同失效的確認性結論。
 
-資料期間：2021 年 1～6 月，1～4 月訓練、5 月校準、6 月 Pilot（720 小時）。
-
-| 指標 | Ridge | GAM |
-|---|---:|---:|
-| RMSE | 1,371.91 MW | 566.35 MW |
-| MAE | 1,263.82 MW | 466.61 MW |
-| 超過失效門檻的候選時段 | 191 | 46 |
-
-**兩模型共同超過各自門檻：46 小時。** 候選門檻為 `絕對誤差 > 2.5 × 校準期 RMSE`，尚未完成共同失效的穩健性與統計顯著性檢驗。
-
-## 第一週交付與新版研究規劃
-
-第一週依 **LoadPulse v0.25** 規格完成三份設計文件：
-
-1. `model_ladder_spec.md`：M0 → M3+ 資訊階梯與公平模型比較原則。
-2. `forecast_protocol.md`：預測發布時點、時距、資料切分、rolling-origin 與資訊可得性。
-3. `prediction_schema.md`：統一預測欄位、配對鍵與品質旗標。
-
-下一步包含 M0、seasonal-naive 對照、樣本外預測與資料品質旗標的整合。**既有 Ridge／GAM Pilot 不代表新版 M0～M3+ 階梯已完成。**
-
+詳細工作單完成度以 [12/29 交付包](deliverables/261229.zip) 中 `DELIVERY_CHECKLIST.md` 為準。歷代版本內的規格及測試文件保留原發行狀態，不應混同最新研究結果。
